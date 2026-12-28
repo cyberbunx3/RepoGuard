@@ -19,7 +19,7 @@ RepoGuard 0.1.0 is the intended first public release. See [CHANGELOG.md](CHANGEL
 ## Installation
 
 RepoGuard needs **Python 3.12 or newer**. Installing it also downloads its two dependencies,
-[FastAPI](https://fastapi.tiangolo.com/) 0.115 or newer and [Uvicorn](https://www.uvicorn.org/)
+[FastAPI](https://fastapi.tiangolo.com/) 0.115 or newer and [Uvicorn](https://uvicorn.dev/)
 0.30 or newer, which run the local browser interface.
 
 RepoGuard has been tested on macOS with Python 3.12.16, 3.13.18, and 3.14.11.
