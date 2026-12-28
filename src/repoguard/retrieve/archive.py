@@ -30,7 +30,8 @@ class _BoundedStream:
         return data
 
 
-def extract_tar_gz(archive: Path, project: Path, budget: Budget, strip_root: bool = True) -> list[Gap]:
+def extract_tar_gz(archive: Path, project: Path, budget: Budget, strip_root: bool = True,
+                   members: set[str] | None = None) -> list[Gap]:
     limits = budget.limits
     compressed = max(archive.stat().st_size, 1)
     # Small archives may legitimately compress well, so allow a floor before the ratio applies.
@@ -56,6 +57,8 @@ def extract_tar_gz(archive: Path, project: Path, budget: Budget, strip_root: boo
                     if count > limits.max_files:
                         raise RetrievalError(f"The project has more than {limits.max_files} files.")
                     name = relative.as_posix()
+                    if members is not None:
+                        members.add(name)
                     if member.issym() or member.islnk():
                         gaps.append(Gap(None, name, "Links inside the project are not followed.", GapKind.UNSUPPORTED))
                         continue

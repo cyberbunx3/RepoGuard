@@ -138,18 +138,64 @@ def _json(file: ProjectFile, result: CheckResult) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+_JSON_TOKEN = re.compile(r'["{}\[\]]')
+
+
+def _script_lines(text: str) -> dict[str, int]:
+    """Line of each property directly under the top-level "scripts" object of valid JSON."""
+    lines: dict[str, int] = {}
+    depth, line, counted, pos = 0, 1, 0, 0
+    in_scripts = False
+    while match := _JSON_TOKEN.search(text, pos):
+        start = match.start()
+        char = match.group()
+        pos = start + 1
+        if char in "{[":
+            depth += 1
+        elif char in "}]":
+            depth -= 1
+            if depth == 1:
+                in_scripts = False
+        else:
+            value, pos = json.decoder.scanstring(text, start + 1)
+            if depth > 2 or (depth == 2 and not in_scripts):
+                continue
+            after = pos
+            while after < len(text) and text[after] in " \t\r\n":
+                after += 1
+            if text[after:after + 1] != ":":
+                continue
+            if depth == 1:
+                if value == "scripts":
+                    lines = {}  # a repeated key replaces the earlier object
+                    after += 1
+                    while after < len(text) and text[after] in " \t\r\n":
+                        after += 1
+                    in_scripts = text[after:after + 1] == "{"
+            elif value in INSTALL_HOOKS:
+                line += text.count("\n", counted, start)
+                counted = start
+                lines[value] = line
+    return lines
+
+
 def inspect_package_json(file: ProjectFile, result: CheckResult) -> None:
     data = _json(file, result)
     scripts = data.get("scripts") if data else None
     if not isinstance(scripts, dict):
         return
+    try:
+        lines = _script_lines(file.text)
+    except (ValueError, IndexError):
+        lines = {}
     for hook in INSTALL_HOOKS:
         command = scripts.get(hook)
         if isinstance(command, str) and command.strip():
-            line = _find_line(file.text, f'"{hook}"')
-            result.findings.append(make_finding("code.install_script", file, line, f"{hook} script"))
-            if line:
-                inspect_command(file, result, line, command)
+            line = lines.get(hook)
+            snippet = None if line else command
+            result.findings.append(make_finding("code.install_script", file, line, f"{hook} script",
+                                                snippet=snippet))
+            inspect_command(file, result, line, command, snippet=snippet)
 
 
 def inspect_manifest(file: ProjectFile, result: CheckResult) -> None:

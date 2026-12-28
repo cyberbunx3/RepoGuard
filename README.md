@@ -335,6 +335,13 @@ or that RepoGuard itself is free of flaws.
 - Projects are limited to 80 MiB of downloads and 4,000 files. Hugging Face inspections download at
   most 300 files.
 - Git submodules and Git LFS files in GitHub repositories are not downloaded.
+- GitHub's downloadable archive can leave out files that a repository marks with `export-ignore`.
+  RepoGuard makes one extra GitHub API request for the commit's full file list and compares it
+  with the archive. Files left out of the archive are reported as not inspected. If that file
+  list cannot be retrieved or is incomplete, the scan is SCAN INCOMPLETE. The extra request
+  counts toward GitHub's limit of 60 unauthenticated API requests per hour, so about 20 GitHub
+  inspections fit in that limit. This comparison checks file paths only and does not detect
+  file contents that the archive changes.
 - Binary files, office documents, archives inside a project, and many model and data formats are
   not inspected and make a scan incomplete.
 - Images, fonts, audio, and PDFs are checked only for hidden programs, and in Hugging Face

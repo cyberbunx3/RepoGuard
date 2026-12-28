@@ -80,11 +80,24 @@ def tarball(files, extra=()):
     return buffer.getvalue()
 
 
+TREE = f"https://api.github.com/repos/owner/repo/git/trees/{SHA}?recursive=1"
+
+
+def tree(*paths, truncated=False):
+    return ok({"sha": SHA, "truncated": truncated,
+               "tree": [{"path": p, "type": "blob", "mode": "100644"} for p in paths]})
+
+
 def github_routes(archive):
+    paths = []
+    if archive:
+        with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
+            paths = [m.name.split("/", 1)[1] for m in tar if not m.isdir()]
     return {
         "https://api.github.com/repos/owner/repo": ok({"private": False, "default_branch": "main"}),
         "https://api.github.com/repos/owner/repo/commits/main": ok(SHA.encode()),
         f"https://codeload.github.com/owner/repo/tar.gz/{SHA}": ok(archive),
+        TREE: tree(*paths),
     }
 
 
@@ -188,8 +201,79 @@ class SessionTests(RetrievalCase):
         net = FakeNet(github_routes(tarball(files)))
         report = self.run_url("https://github.com/owner/repo", net)
         self.assertIn("code.install_script", rules(report))
-        self.assertEqual(len(net.requests), 3)
+        self.assertEqual(len(net.requests), 4)
         self.assertFalse(os.path.exists("EXECUTED"))
+
+    def test_archive_matching_git_tree_is_complete(self):
+        routes = github_routes(tarball({"src/a.txt": "hello"}))
+        routes[TREE] = ok({"truncated": False, "tree": [
+            {"path": "src", "type": "tree", "mode": "040000"},
+            {"path": "src/a.txt", "type": "blob", "mode": "100644"}]})
+        report = self.run_url("https://github.com/owner/repo", FakeNet(routes))
+        self.assertEqual(report.gaps, [])
+        self.assertEqual(report.outcome, Outcome.NO_KNOWN_ISSUES)
+
+    def test_files_left_out_of_archive_are_incomplete(self):
+        routes = github_routes(tarball({"a.txt": "hello"}))
+        routes[TREE] = tree("a.txt", ".gitattributes", "hidden.py")
+        report = self.run_url("https://github.com/owner/repo", FakeNet(routes))
+        self.assertEqual(report.outcome, Outcome.INCOMPLETE)
+        self.assertEqual([g.file for g in report.gaps], [".gitattributes", "hidden.py"])
+        self.assertIn("left out", report.gaps[0].reason)
+        routes[TREE] = tree("a.txt", *(f"f{i}.txt" for i in range(30)))
+        report = self.run_url("https://github.com/owner/repo", FakeNet(routes))
+        self.assertEqual(len(report.gaps), 21)
+        self.assertIn("10 more files", report.gaps[-1].reason)
+
+    def test_skipped_archive_members_are_not_reported_missing(self):
+        link = tarfile.TarInfo("repo-root/link")
+        link.type, link.linkname = tarfile.SYMTYPE, "a.txt"
+        report = self.run_url("https://github.com/owner/repo",
+                              FakeNet(github_routes(tarball({"a.txt": "hello"}, [link]))))
+        self.assertEqual([g.reason for g in report.gaps], ["Links inside the project are not followed."])
+
+    def test_unverified_git_tree_is_incomplete(self):
+        bad = [
+            (404, b"", {}), (500, b"", {}), (403, b"", {"x-ratelimit-remaining": "0"}),
+            ok(b"not json"), ok([]), ok({}), tree("a.txt", truncated=True),
+            ok({"tree": [{"path": "a.txt", "type": "blob"}]}),
+            ok({"truncated": False, "tree": {}}),
+            ok({"truncated": False, "tree": ["a.txt"]}),
+            ok({"truncated": False, "tree": [{"path": "a.txt", "type": "other"}]}),
+            tree("a.txt", "a.txt"), tree("../a.txt"), tree(),
+        ]
+        for reply in bad:
+            routes = github_routes(tarball({"a.txt": "hello"}))
+            routes[TREE] = reply
+            report = self.run_url("https://github.com/owner/repo", FakeNet(routes))
+            self.assertEqual(report.outcome, Outcome.INCOMPLETE, reply)
+            self.assertIn("could not verify", report.gaps[0].reason)
+            self.assertEqual(report.files_seen, 1)
+        routes = github_routes(tarball({"a.txt": "hello"}))
+        routes[TREE] = tree("a.txt", "x" * 200)
+        report = self.run_url("https://github.com/owner/repo", FakeNet(routes),
+                              retrieval_limits=RetrievalLimits(max_metadata_bytes=100))
+        self.assertEqual(report.outcome, Outcome.INCOMPLETE)
+        self.assertIn("could not verify", report.gaps[0].reason)
+
+    def test_submodule_in_git_tree_is_incomplete(self):
+        routes = github_routes(tarball({"a.txt": "hello"}))
+        routes[TREE] = ok({"truncated": False, "tree": [
+            {"path": "a.txt", "type": "blob"}, {"path": "vendor", "type": "commit"}]})
+        report = self.run_url("https://github.com/owner/repo", FakeNet(routes))
+        self.assertEqual([g.file for g in report.gaps], ["vendor"])
+
+    def test_cancellation_during_git_tree_request(self):
+        cancel = threading.Event()
+        routes = github_routes(tarball({"a.txt": "hello"}))
+
+        def stop(headers):
+            cancel.set()
+            return tree("a.txt")
+
+        routes[TREE] = stop
+        with self.assertRaises(Cancelled):
+            self.run_url("https://github.com/owner/repo", FakeNet(routes), cancel=cancel)
 
     def test_huggingface_model(self):
         header = json.dumps({"w": {"dtype": "F32", "shape": [1], "data_offsets": [0, 4]}}).encode()
