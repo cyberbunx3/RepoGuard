@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="repoguard-session" content="{{SECRET}}">
+  <title>RepoGuard</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>RepoGuard</h1>
+        <p class="muted">Inspect before you trust.</p>
+      </div>
+      <button id="quit" type="button" class="quiet">Quit</button>
+    </header>
+    <p>Paste a public GitHub or Hugging Face link to check it for potential security risks.</p>
+    <form id="form">
+      <label for="url">Project link</label>
+      <div class="row">
+        <input id="url" type="url" maxlength="2048" required autocomplete="off" spellcheck="false"
+               placeholder="https://github.com/owner/project">
+        <button id="inspect" type="submit">Inspect</button>
+      </div>
+    </form>
+    <div id="progress" class="row" hidden>
+      <progress aria-label="Inspection in progress"></progress>
+      <span id="message" role="status"></span>
+      <button id="cancel" type="button" class="quiet">Cancel</button>
+    </div>
+    <p id="error" class="error" role="alert" hidden></p>
+    <section id="report" aria-live="polite"></section>
+    <section id="reference" aria-label="Reference data"></section>
+  </main>
+</body>
+</html>

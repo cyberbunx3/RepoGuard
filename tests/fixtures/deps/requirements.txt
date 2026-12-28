@@ -1,0 +1,2 @@
+Fixture_Lib==1.2.0
+safe-lib==2.0.0

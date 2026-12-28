@@ -1,0 +1,24 @@
+{
+  "ecosystems": ["PyPI", "npm"],
+  "vulnerabilities": [
+    {
+      "id": "GHSA-test-0001",
+      "aliases": ["CVE-0000-0001"],
+      "ecosystem": "PyPI",
+      "package": "fixture-lib",
+      "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "1.0.0"}, {"fixed": "1.3.0"}]}],
+      "severity": "high",
+      "summary": "Fixture advisory"
+    },
+    {
+      "id": "PYSEC-0000-2",
+      "ecosystem": "PyPI",
+      "package": "safe-lib",
+      "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "1.5"}]}],
+      "severity": "low"
+    }
+  ],
+  "malicious_packages": [
+    {"id": "MAL-0000-1", "ecosystem": "npm", "package": "bad-fixture-pkg", "versions": ["0.0.1"]}
+  ]
+}

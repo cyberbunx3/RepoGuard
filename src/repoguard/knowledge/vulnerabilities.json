@@ -1,0 +1,72 @@
+[
+  {
+    "id": "vulnerabilities.known_dependency",
+    "title": "Dependency with a known security problem",
+    "file_types": ["dependency files"],
+    "detector": "match_vulnerabilities",
+    "severity": "caution",
+    "certainty": "confirmed_match",
+    "explanation": "This project uses a version of a software package that has a publicly reported security problem.",
+    "why_it_matters": "Projects inherit the weaknesses of the packages they depend on.",
+    "consequences": "An attacker might be able to exploit the known weakness when the software is used.",
+    "next_step": "Look up the advisory ID and check whether the project has moved to a fixed version.",
+    "limitations": "RepoGuard checks the version only. It cannot tell whether the project actually uses the affected feature.",
+    "references": ["CWE-1395"]
+  },
+  {
+    "id": "vulnerabilities.uncertain_dependency",
+    "title": "Dependency version could not be checked",
+    "file_types": ["dependency files"],
+    "detector": "match_vulnerabilities",
+    "severity": "caution",
+    "certainty": "uncertain",
+    "explanation": "A security advisory exists for this package, but RepoGuard could not compare this version with it.",
+    "why_it_matters": "The package might be affected by a known security problem.",
+    "consequences": "A known weakness could go unnoticed.",
+    "next_step": "Open the advisory and compare its affected versions with the version used here.",
+    "limitations": "The version or the advisory's affected range could not be interpreted.",
+    "references": ["CWE-1395"]
+  },
+  {
+    "id": "vulnerabilities.potential_exposure",
+    "title": "Potential exposure to a known security problem",
+    "file_types": ["dependency files"],
+    "detector": "match_vulnerabilities",
+    "severity": "caution",
+    "certainty": "potential_indicator",
+    "explanation": "This project allows a range of versions of a package, and some versions in that range have known security problems.",
+    "why_it_matters": "Depending on which version gets installed, the project could include a known weakness.",
+    "consequences": "If an affected version is installed, an attacker might be able to exploit the known weakness.",
+    "next_step": "Check which exact version the project installs and compare it with the listed advisories.",
+    "limitations": "The exact installed version is unknown, so this is possible exposure rather than a confirmed vulnerability.",
+    "references": ["CWE-1395"]
+  },
+  {
+    "id": "vulnerabilities.tls_verification_disabled",
+    "title": "Secure connection checks are turned off",
+    "file_types": [".py", ".js", ".ts"],
+    "detector": "find_insecure_settings",
+    "severity": "caution",
+    "certainty": "potential_indicator",
+    "explanation": "This code turns off the check that confirms a secure connection is talking to the right server.",
+    "why_it_matters": "Without that check, someone on the same network could pretend to be the server.",
+    "consequences": "Information sent over the connection, including passwords, could be intercepted or changed.",
+    "next_step": "Find out whether this setting is only for testing or is used normally.",
+    "limitations": "This is sometimes used on purpose in local test setups.",
+    "references": ["CWE-295"]
+  },
+  {
+    "id": "vulnerabilities.debug_enabled",
+    "title": "Debug mode is turned on",
+    "file_types": [".py", ".json", ".toml", ".env"],
+    "detector": "find_insecure_settings",
+    "severity": "caution",
+    "certainty": "potential_indicator",
+    "explanation": "This project appears to turn on a debug mode.",
+    "why_it_matters": "Debug mode can reveal internal details and, in some web tools, allow commands to be run.",
+    "consequences": "If the software is reachable by others, they might see private details or take control of it.",
+    "next_step": "Check whether debug mode is only meant for development.",
+    "limitations": "The word debug is common, and this setting may be harmless in some tools.",
+    "references": ["CWE-489"]
+  }
+]
